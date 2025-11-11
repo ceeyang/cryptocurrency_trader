@@ -14,6 +14,7 @@ sys.path.insert(0, str(project_root))
 
 from core.utils.config import load_config, get_config_value
 from core.utils.logger import get_logger
+from core.utils.timeframes import is_valid_timeframe
 from core.exchange.binance import BinanceExchange
 from core.data.fetcher import DataFetcher
 from core.strategy.simple_ma import SimpleMAStrategy
@@ -27,7 +28,7 @@ logger = get_logger('backtest_api')
 class BacktestRequest(BaseModel):
     """回测请求模型"""
     symbol: str = "BTC/USDT"
-    timeframe: str = "1h"
+    timeframe: str = "1h"  # 支持: 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w
     start_date: str = "2024-01-01"
     end_date: str = "2024-12-31"
     initial_capital: float = 10000.0
@@ -59,6 +60,13 @@ async def run_backtest(request: BacktestRequest) -> BacktestResponse:
     """
     try:
         logger.info(f"收到回测请求: {request.dict()}")
+        
+        # 验证时间周期
+        if not is_valid_timeframe(request.timeframe):
+            raise HTTPException(
+                status_code=400, 
+                detail=f"不支持的时间周期: {request.timeframe}。支持的时间周期: 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w"
+            )
         
         # 初始化交易所
         exchange = BinanceExchange(
@@ -177,5 +185,21 @@ async def get_strategies() -> Dict[str, Any]:
                 }
             }
         ]
+    }
+
+
+@router.get("/timeframes")
+async def get_timeframes() -> Dict[str, Any]:
+    """
+    获取支持的时间周期列表
+    
+    Returns:
+        时间周期列表
+    """
+    from core.utils.timeframes import get_all_timeframes
+    
+    return {
+        "success": True,
+        "timeframes": get_all_timeframes()
     }
 

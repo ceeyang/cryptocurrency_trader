@@ -256,9 +256,14 @@
                     <div class="form-group">
                         <label>时间周期</label>
                         <select id="marketTimeframe" onchange="loadMarketData()">
-                            <option value="1h">1小时</option>
+                            <option value="1m">1分钟</option>
+                            <option value="5m">5分钟</option>
+                            <option value="15m">15分钟</option>
+                            <option value="30m">30分钟</option>
+                            <option value="1h" selected>1小时</option>
                             <option value="4h">4小时</option>
                             <option value="1d">1天</option>
+                            <option value="1w">1周</option>
                         </select>
                     </div>
                 </div>
@@ -309,9 +314,14 @@
                         <div class="form-group">
                             <label>时间周期</label>
                             <select id="timeframe" name="timeframe">
-                                <option value="1h">1小时</option>
+                                <option value="1m">1分钟</option>
+                                <option value="5m">5分钟</option>
+                                <option value="15m">15分钟</option>
+                                <option value="30m">30分钟</option>
+                                <option value="1h" selected>1小时</option>
                                 <option value="4h">4小时</option>
                                 <option value="1d">1天</option>
+                                <option value="1w">1周</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -374,6 +384,13 @@
                     <h2>资金曲线</h2>
                     <div class="chart-container">
                         <canvas id="equityChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h2>价格曲线</h2>
+                    <div class="chart-container">
+                        <canvas id="priceChart"></canvas>
                     </div>
                 </div>
                 

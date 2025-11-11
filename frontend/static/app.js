@@ -2,6 +2,7 @@
 const API_BASE = 'http://localhost:8000/api';
 
 let equityChart = null;
+let priceChart = null;
 let marketChart = null;
 let dashboardInterval = null;
 let marketInterval = null;
@@ -43,6 +44,16 @@ function switchTab(tabName) {
         marketInterval = setInterval(loadMarketData, 10000); // 每10秒更新
     } else if (tabName === 'strategy') {
         loadStrategies();
+    } else if (tabName === 'backtest') {
+        // 清理图表
+        if (equityChart) {
+            equityChart.destroy();
+            equityChart = null;
+        }
+        if (priceChart) {
+            priceChart.destroy();
+            priceChart = null;
+        }
     }
 }
 
@@ -140,8 +151,9 @@ function displayResults(results) {
         </div>
     `;
     
-    // 绘制资金曲线
+    // 绘制资金曲线和价格曲线
     drawEquityChart(results.equity_curve);
+    drawPriceChart(results.equity_curve, results.trades);
     
     // 显示交易记录
     displayTrades(results.trades);
@@ -156,13 +168,27 @@ function drawEquityChart(equityCurve) {
         equityChart.destroy();
     }
     
-    const labels = equityCurve.map(e => {
+    // 处理缺失值：使用前一个有效值填充
+    let lastEquity = null;
+    
+    const processedData = equityCurve.map(e => {
+        // 如果equity为null/undefined，使用前一个有效值
+        if (e.equity != null && e.equity !== undefined) {
+            lastEquity = e.equity;
+        }
+        
+        return {
+            timestamp: e.timestamp,
+            equity: e.equity != null && e.equity !== undefined ? e.equity : lastEquity
+        };
+    });
+    
+    const labels = processedData.map(e => {
         const date = new Date(e.timestamp);
         return date.toLocaleDateString('zh-CN');
     });
     
-    const equityData = equityCurve.map(e => e.equity);
-    const priceData = equityCurve.map(e => e.price);
+    const equityData = processedData.map(e => e.equity);
     
     equityChart = new Chart(ctx, {
         type: 'line',
@@ -174,16 +200,11 @@ function drawEquityChart(equityCurve) {
                     data: equityData,
                     borderColor: 'rgb(102, 126, 234)',
                     backgroundColor: 'rgba(102, 126, 234, 0.1)',
-                    yAxisID: 'y',
-                    tension: 0.1
-                },
-                {
-                    label: '价格',
-                    data: priceData,
-                    borderColor: 'rgb(118, 75, 162)',
-                    backgroundColor: 'rgba(118, 75, 162, 0.1)',
-                    yAxisID: 'y1',
-                    tension: 0.1
+                    fill: true,
+                    tension: 0.4,  // 增加平滑度
+                    spanGaps: true,  // 允许跨越缺失值，平滑过渡
+                    pointRadius: 0,  // 不显示点，只显示线
+                    pointHoverRadius: 4
                 }
             ]
         },
@@ -210,18 +231,6 @@ function drawEquityChart(equityCurve) {
                         display: true,
                         text: '资金 (USDT)'
                     }
-                },
-                y1: {
-                    type: 'linear',
-                    display: true,
-                    position: 'right',
-                    title: {
-                        display: true,
-                        text: '价格 (USDT)'
-                    },
-                    grid: {
-                        drawOnChartArea: false,
-                    },
                 }
             },
             plugins: {
@@ -231,7 +240,250 @@ function drawEquityChart(equityCurve) {
                 },
                 tooltip: {
                     mode: 'index',
-                    intersect: false
+                    intersect: false,
+                    callbacks: {
+                        label: function(context) {
+                            return '资金: ' + context.parsed.y.toFixed(2) + ' USDT';
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+// 绘制价格曲线
+function drawPriceChart(equityCurve, trades = []) {
+    const ctx = document.getElementById('priceChart').getContext('2d');
+    
+    // 销毁旧图表
+    if (priceChart) {
+        priceChart.destroy();
+    }
+    
+    // 处理缺失值：使用前一个有效值填充
+    let lastPrice = null;
+    
+    const processedData = equityCurve.map(e => {
+        // 如果price为null/undefined，使用前一个有效值
+        if (e.price != null && e.price !== undefined) {
+            lastPrice = e.price;
+        }
+        
+        return {
+            timestamp: e.timestamp,
+            price: e.price != null && e.price !== undefined ? e.price : lastPrice
+        };
+    });
+    
+    const labels = processedData.map(e => {
+        const date = new Date(e.timestamp);
+        return date.toLocaleDateString('zh-CN');
+    });
+    
+    const priceData = processedData.map(e => e.price);
+    
+    // 创建时间戳到索引的映射
+    const timestampToIndex = {};
+    processedData.forEach((item, index) => {
+        timestampToIndex[new Date(item.timestamp).getTime()] = index;
+    });
+    
+    // 准备开仓点位数据（买入点）
+    const buyPoints = new Array(priceData.length).fill(null);
+    const buyPointData = [];
+    
+    // 准备结束点位数据（卖出点）
+    const sellPoints = new Array(priceData.length).fill(null);
+    const sellPointData = [];
+    
+    // 处理交易记录，找到对应的数据点索引
+    trades.forEach(trade => {
+        const tradeTime = new Date(trade.timestamp).getTime();
+        // 找到最接近的时间点索引
+        let closestIndex = -1;
+        let minDiff = Infinity;
+        
+        processedData.forEach((item, index) => {
+            const itemTime = new Date(item.timestamp).getTime();
+            const diff = Math.abs(itemTime - tradeTime);
+            if (diff < minDiff) {
+                minDiff = diff;
+                closestIndex = index;
+            }
+        });
+        
+        if (closestIndex >= 0 && closestIndex < priceData.length) {
+            if (trade.side === 'buy') {
+                buyPoints[closestIndex] = trade.price;
+                buyPointData.push({
+                    index: closestIndex,
+                    trade: trade
+                });
+            } else if (trade.side === 'sell') {
+                sellPoints[closestIndex] = trade.price;
+                sellPointData.push({
+                    index: closestIndex,
+                    trade: trade
+                });
+            }
+        }
+    });
+    
+    // 创建数据集
+    const datasets = [
+        {
+            label: '价格',
+            data: priceData,
+            borderColor: 'rgb(118, 75, 162)',
+            backgroundColor: 'rgba(118, 75, 162, 0.1)',
+            fill: true,
+            tension: 0.4,
+            spanGaps: true,
+            pointRadius: 0,
+            pointHoverRadius: 4
+        }
+    ];
+    
+    // 添加开仓点位数据集
+    if (buyPointData.length > 0) {
+        datasets.push({
+            label: '开仓',
+            data: buyPoints,
+            borderColor: 'rgb(16, 185, 129)', // 绿色
+            backgroundColor: 'rgb(16, 185, 129)',
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            pointStyle: 'circle',
+            showLine: false,
+            order: 1
+        });
+    }
+    
+    // 添加结束点位数据集
+    if (sellPointData.length > 0) {
+        datasets.push({
+            label: '平仓',
+            data: sellPoints,
+            borderColor: 'rgb(239, 68, 68)', // 红色
+            backgroundColor: 'rgb(239, 68, 68)',
+            pointRadius: 6,
+            pointHoverRadius: 8,
+            pointStyle: 'circle',
+            showLine: false,
+            order: 1
+        });
+    }
+    
+    // 创建交易信息映射，用于tooltip
+    const tradeInfoMap = {};
+    buyPointData.forEach(item => {
+        tradeInfoMap[`buy_${item.index}`] = item.trade;
+    });
+    sellPointData.forEach(item => {
+        tradeInfoMap[`sell_${item.index}`] = item.trade;
+    });
+    
+    priceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: datasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false,
+            },
+            scales: {
+                x: {
+                    display: true,
+                    title: {
+                        display: true,
+                        text: '时间'
+                    }
+                },
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: {
+                        display: true,
+                        text: '价格 (USDT)'
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top'
+                },
+                tooltip: {
+                    mode: 'index',
+                    intersect: false,
+                    callbacks: {
+                        title: function(context) {
+                            const date = new Date(processedData[context[0].dataIndex].timestamp);
+                            return date.toLocaleString('zh-CN');
+                        },
+                        label: function(context) {
+                            const datasetLabel = context.dataset.label || '';
+                            const value = context.parsed.y;
+                            
+                            // 如果是价格线
+                            if (datasetLabel === '价格') {
+                                return '价格: ' + value.toFixed(2) + ' USDT';
+                            }
+                            
+                            // 如果是开仓点
+                            if (datasetLabel === '开仓' && value !== null && value !== undefined) {
+                                const tradeKey = `buy_${context.dataIndex}`;
+                                const trade = tradeInfoMap[tradeKey];
+                                if (trade) {
+                                    return [
+                                        '开仓价格: ' + trade.price.toFixed(2) + ' USDT',
+                                        '数量: ' + trade.amount.toFixed(6),
+                                        '价值: ' + trade.value.toFixed(2) + ' USDT',
+                                        '手续费: ' + trade.commission.toFixed(2) + ' USDT'
+                                    ];
+                                }
+                            }
+                            
+                            // 如果是平仓点
+                            if (datasetLabel === '平仓' && value !== null && value !== undefined) {
+                                const tradeKey = `sell_${context.dataIndex}`;
+                                const trade = tradeInfoMap[tradeKey];
+                                if (trade) {
+                                    const pnlColor = trade.pnl >= 0 ? '盈利' : '亏损';
+                                    return [
+                                        '平仓价格: ' + trade.price.toFixed(2) + ' USDT',
+                                        '数量: ' + trade.amount.toFixed(6),
+                                        '价值: ' + trade.value.toFixed(2) + ' USDT',
+                                        '手续费: ' + trade.commission.toFixed(2) + ' USDT',
+                                        '盈亏: ' + (trade.pnl >= 0 ? '+' : '') + trade.pnl.toFixed(2) + ' USDT (' + pnlColor + ')',
+                                        '盈亏比例: ' + (trade.pnl_percent >= 0 ? '+' : '') + trade.pnl_percent.toFixed(2) + '%'
+                                    ];
+                                }
+                            }
+                            
+                            // 默认返回
+                            if (value !== null && value !== undefined) {
+                                return datasetLabel + ': ' + value.toFixed(2) + ' USDT';
+                            }
+                            return null;
+                        },
+                        filter: function(context) {
+                            // 对于开仓和平仓点，只显示有值的点
+                            const datasetLabel = context.dataset.label || '';
+                            if (datasetLabel === '开仓' || datasetLabel === '平仓') {
+                                return context.parsed.y !== null && context.parsed.y !== undefined;
+                            }
+                            // 价格线始终显示
+                            return true;
+                        }
+                    }
                 }
             }
         }

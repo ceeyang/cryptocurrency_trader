@@ -227,13 +227,19 @@ class BacktestEngine:
             timestamp: 时间戳
             price: 当前价格
         """
-        equity: float = self.capital_manager.get_capital()
+        # 获取当前现金（已扣除买入成本）
+        cash: float = self.capital_manager.get_capital()
         
-        # 加上未实现盈亏
+        # 计算持仓市值
         positions: Dict[str, Dict] = self.position_manager.get_all_positions()
+        position_value: float = 0.0
         for symbol, position in positions.items():
             self.position_manager.update_position(symbol, price)
-            equity += position.get('unrealized_pnl', 0)
+            # 持仓市值 = 当前价格 * 数量
+            position_value += position.get('amount', 0) * price
+        
+        # 总资金 = 现金 + 持仓市值
+        equity: float = cash + position_value
         
         self.equity_curve.append({
             'timestamp': timestamp,

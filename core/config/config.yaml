@@ -1,44 +1,32 @@
-# 交易所配置
+backtest:
+  commission: 0.001
+  end_date: '2025-11-11'
+  start_date: '2025-11-01'
 exchange:
-  name: binance  # binance, okx, coinbase等
   api_key: ${BINANCE_API_KEY}
   api_secret: ${BINANCE_API_SECRET}
-  sandbox: true  # 是否使用测试环境
-  rate_limit: true  # 是否启用API限流
-  timeout: 30000  # 请求超时时间（毫秒）
-
-# 交易配置
-trading:
-  symbol: BTC/USDT  # 交易对
-  timeframe: 1h  # K线周期: 1m, 5m, 15m, 1h, 4h, 1d等
-  initial_capital: 10000  # 初始资金（USDT）
-  max_position_size: 0.1  # 最大仓位比例（0.1 = 10%）
-  min_order_size: 10  # 最小订单金额（USDT）
-
-# 策略配置
-strategy:
-  name: SimpleMA  # 策略名称
-  params:
-    fast_period: 10  # 快速均线周期
-    slow_period: 30  # 慢速均线周期
-
-# 风险管理配置
-risk:
-  stop_loss: 0.02  # 止损比例（0.02 = 2%）
-  take_profit: 0.05  # 止盈比例（0.05 = 5%）
-  max_drawdown: 0.1  # 最大回撤（0.1 = 10%）
-  max_positions: 3  # 最大持仓数量
-
-# 回测配置
-backtest:
-  start_date: 2024-01-01  # 回测开始日期
-  end_date: 2024-12-31  # 回测结束日期
-  commission: 0.001  # 手续费率（0.001 = 0.1%）
-
-# 日志配置
+  name: binance
+  rate_limit: true
+  sandbox: true
+  timeout: 30000
 logging:
-  level: INFO  # DEBUG, INFO, WARNING, ERROR
-  file: logs/trader.log  # 日志文件路径（相对于core目录）
-  max_bytes: 10485760  # 日志文件最大大小（10MB）
-  backup_count: 5  # 保留的日志文件数量
-
+  backup_count: 5
+  file: logs/trader.log
+  level: INFO
+  max_bytes: 10485760
+risk:
+  max_drawdown: 0.1
+  max_positions: 3
+  stop_loss: 0.02
+  take_profit: 0.05
+strategy:
+  name: SimpleMA
+  params:
+    fast_period: 20
+    slow_period: 60
+trading:
+  initial_capital: 10000
+  max_position_size: 0.1
+  min_order_size: 10
+  symbol: BTC/USDT
+  timeframe: 1h
