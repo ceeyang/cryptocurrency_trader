@@ -144,6 +144,16 @@
               <input type="number" v-model.number="config.backtest.commission" min="0" max="0.01" step="0.0001" />
             </div>
             <div class="form-group">
+              <label>默认开仓比例</label>
+              <input type="number" v-model.number="config.backtest.position_size_percent" min="0.01" max="1" step="0.01" />
+              <small class="form-hint">每笔交易使用资金的比例（0.2 = 20%）</small>
+            </div>
+            <div class="form-group">
+              <label>默认杠杆倍数</label>
+              <input type="number" v-model.number="config.backtest.leverage" min="1" max="100" step="0.1" />
+              <small class="form-hint">杠杆倍数（1.0 = 无杠杆）</small>
+            </div>
+            <div class="form-group">
               <label>开始日期</label>
               <input type="date" v-model="config.backtest.start_date" />
             </div>
@@ -230,6 +240,8 @@ const config = reactive({
   },
   backtest: {
     commission: 0.001,
+    position_size_percent: 0.2,
+    leverage: 1.0,
     start_date: '',
     end_date: ''
   },
@@ -363,6 +375,13 @@ onMounted(() => {
   background: #fee;
   border-radius: 5px;
   padding: 15px;
+}
+
+.form-hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #666;
 }
 </style>
 

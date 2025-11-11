@@ -2,6 +2,8 @@ backtest:
   commission: 0.001
   end_date: '2025-11-11'
   start_date: '2025-11-01'
+  position_size_percent: 0.2  # 默认开仓比例（0.2 = 20%）
+  leverage: 1.0  # 默认杠杆倍数（1.0 = 无杠杆）
 exchange:
   api_key: ${BINANCE_API_KEY}
   api_secret: ${BINANCE_API_SECRET}

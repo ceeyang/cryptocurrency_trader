@@ -20,6 +20,8 @@ from backend.api import backtest
 from backend.api import config as config_api
 from backend.api import exchange
 from backend.api import strategy
+from backend.api import strategy_config
+from backend.api import position_management
 from backend.api import monitor
 
 # 初始化FastAPI应用
@@ -43,6 +45,8 @@ app.include_router(backtest.router, prefix="/api/backtest", tags=["回测"])
 app.include_router(config_api.router, prefix="/api/config", tags=["配置"])
 app.include_router(exchange.router, prefix="/api/exchange", tags=["交易所"])
 app.include_router(strategy.router, prefix="/api/strategy", tags=["策略"])
+app.include_router(strategy_config.router, prefix="/api/strategy-config", tags=["策略配置"])
+app.include_router(position_management.router, prefix="/api/position-management", tags=["仓位管理"])
 app.include_router(monitor.router, prefix="/api/monitor", tags=["监控"])
 
 # 初始化日志

@@ -21,20 +21,25 @@ class BacktestEngine:
     
     def __init__(self, strategy: BaseStrategy, initial_capital: float = 10000.0,
                  commission: float = 0.001, stop_loss_percent: float = 0.02,
-                 take_profit_percent: float = 0.05):
+                 take_profit_percent: float = 0.05, position_size_percent: float = 0.2,
+                 leverage: float = 1.0):
         """
         初始化回测引擎
         
         Args:
             strategy: 交易策略
-            initial_capital: 初始资金
+            initial_capital: 初始资金（或分配给该币种的资金）
             commission: 手续费率（0.001 = 0.1%）
             stop_loss_percent: 止损百分比
             take_profit_percent: 止盈百分比
+            position_size_percent: 开仓比例（0.2 = 20%，使用分配资金的比例）
+            leverage: 杠杆倍数（1.0 = 无杠杆）
         """
         self.strategy: BaseStrategy = strategy
         self.initial_capital: float = initial_capital
         self.commission: float = commission
+        self.position_size_percent: float = position_size_percent
+        self.leverage: float = leverage
         self.logger: logging.Logger = logging.getLogger(self.__class__.__name__)
         
         # 初始化管理器
@@ -111,6 +116,33 @@ class BacktestEngine:
         
         return results
     
+    def _get_total_equity(self, current_price: float) -> float:
+        """
+        获取当前账户总资金（现金 + 持仓市值）
+        
+        Args:
+            current_price: 当前价格（用于计算持仓市值）
+            
+        Returns:
+            账户总资金
+        """
+        # 获取当前现金
+        cash: float = self.capital_manager.get_capital()
+        
+        # 计算持仓市值
+        positions: Dict[str, Dict] = self.position_manager.get_all_positions()
+        position_value: float = 0.0
+        for pos_symbol, position in positions.items():
+            # 更新持仓信息
+            self.position_manager.update_position(pos_symbol, current_price)
+            # 持仓市值 = 当前价格 * 数量
+            position_value += position.get('amount', 0) * current_price
+        
+        # 总资金 = 现金 + 持仓市值
+        total_equity: float = cash + position_value
+        
+        return total_equity
+    
     def _handle_buy_signal(self, symbol: str, price: float, timestamp: datetime) -> None:
         """
         处理买入信号
@@ -124,17 +156,34 @@ class BacktestEngine:
         if self.position_manager.has_position(symbol):
             return
         
-        # 计算仓位大小
-        position_size: float = self.capital_manager.calculate_position_size(price)
+        # 获取当前账户总资金（现金 + 持仓市值）
+        # 这样每次开仓都基于最新的账户总资金计算
+        total_equity: float = self._get_total_equity(price)
         
-        # 检查资金是否足够
-        position_value: float = self.capital_manager.calculate_position_value(position_size, price)
-        if position_value > self.capital_manager.get_capital():
-            self.logger.warning(f"资金不足，无法买入: 需要 {position_value:.2f}, 可用 {self.capital_manager.get_capital():.2f}")
+        # 计算仓位大小（使用账户总资金的开仓比例）
+        # 可用资金 = 账户总资金 * 开仓比例
+        available_capital: float = total_equity * self.position_size_percent
+        
+        # 考虑杠杆倍数
+        position_capital: float = available_capital * self.leverage
+        
+        # 计算可以购买的数量
+        position_size: float = position_capital / price
+        
+        # 实际需要支付的资金（不考虑杠杆，因为杠杆是借来的）
+        position_value: float = available_capital
+        
+        # 检查现金是否足够（需要检查现金，因为持仓市值不能直接用于支付）
+        current_cash: float = self.capital_manager.get_capital()
+        if position_value > current_cash:
+            self.logger.warning(
+                f"现金不足，无法买入: 需要 {position_value:.2f}, 可用现金 {current_cash:.2f}, "
+                f"账户总资金 {total_equity:.2f}"
+            )
             return
         
-        # 计算手续费
-        commission_cost: float = position_value * self.commission
+        # 计算手续费（基于实际仓位价值，考虑杠杆）
+        commission_cost: float = (position_capital * self.commission)
         
         # 开仓
         stop_loss: float = self.stop_loss_manager.calculate_stop_loss(price, is_long=True)
@@ -145,6 +194,11 @@ class BacktestEngine:
             total_cost: float = position_value + commission_cost
             self.capital_manager.update_capital(-total_cost)
             
+            self.logger.info(
+                f"开仓: 账户总资金={total_equity:.2f}, 开仓比例={self.position_size_percent*100:.1f}%, "
+                f"开仓金额={position_value:.2f}, 杠杆={self.leverage}x, 仓位价值={position_capital:.2f}"
+            )
+            
             # 记录交易
             self.trades.append({
                 'timestamp': timestamp,
@@ -153,7 +207,8 @@ class BacktestEngine:
                 'price': price,
                 'amount': position_size,
                 'value': position_value,
-                'commission': commission_cost
+                'commission': commission_cost,
+                'total_equity': total_equity  # 记录开仓时的账户总资金
             })
     
     def _handle_sell_signal(self, symbol: str, price: float, timestamp: datetime) -> None:
@@ -177,8 +232,15 @@ class BacktestEngine:
             commission_cost: float = position_value * self.commission
             net_pnl: float = position_info['pnl'] - commission_cost
             
-            # 更新资金
+            # 更新资金（平仓后资金会增加）
             self.capital_manager.update_capital(position_value - commission_cost)
+            
+            # 获取平仓后的账户总资金（用于下次开仓计算）
+            total_equity_after: float = self._get_total_equity(price)
+            
+            self.logger.info(
+                f"平仓: 盈亏={net_pnl:.2f}, 平仓后账户总资金={total_equity_after:.2f}"
+            )
             
             # 记录交易
             self.trades.append({
@@ -190,7 +252,8 @@ class BacktestEngine:
                 'value': position_value,
                 'commission': commission_cost,
                 'pnl': net_pnl,
-                'pnl_percent': position_info['pnl_percent']
+                'pnl_percent': position_info['pnl_percent'],
+                'total_equity_after': total_equity_after  # 记录平仓后的账户总资金
             })
     
     def _check_stop_loss_take_profit(self, symbol: str, current_price: float, timestamp: datetime) -> None:
@@ -258,8 +321,13 @@ class BacktestEngine:
         Returns:
             回测结果字典
         """
-        final_capital: float = self.capital_manager.get_capital()
-        total_return: float = self.capital_manager.get_total_return()
+        # 获取最终账户总资金（现金 + 持仓市值）
+        final_price: float = float(data.iloc[-1]['close'])
+        final_total_equity: float = self._get_total_equity(final_price)
+        final_cash: float = self.capital_manager.get_capital()
+        
+        # 计算总收益率（基于初始资金）
+        total_return: float = ((final_total_equity - self.initial_capital) / self.initial_capital) * 100.0
         
         # 计算交易统计
         buy_trades: List[Dict] = [t for t in self.trades if t['side'] == 'buy']
@@ -280,7 +348,8 @@ class BacktestEngine:
         
         results: Dict[str, Any] = {
             'initial_capital': self.initial_capital,
-            'final_capital': final_capital,
+            'final_capital': final_total_equity,  # 使用最终账户总资金
+            'final_cash': final_cash,  # 最终现金
             'total_return': total_return,
             'total_pnl': total_pnl,
             'total_commission': total_commission,

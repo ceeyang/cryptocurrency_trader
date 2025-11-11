@@ -36,12 +36,14 @@ class BacktestRequest(BaseModel):
     timeframe: str = "1h"  # 支持: 1m, 5m, 15m, 30m, 1h, 4h, 1d, 1w
     start_date: str = "2024-01-01"
     end_date: str = "2024-12-31"
-    initial_capital: float = 10000.0
+    initial_capital: float = 10000.0  # 回测使用的资金（与仓位管理无关）
     commission: float = 0.001
     stop_loss: float = 0.02
     take_profit: float = 0.05
     strategy_name: str = "SimpleMA"
     strategy_params: Dict[str, Any] = {}
+    position_size_percent: Optional[float] = None  # 开仓比例（0.2 = 20%），如果为None则从配置读取
+    leverage: Optional[float] = None  # 杠杆倍数（1.0 = 无杠杆），如果为None则从配置读取
 
 
 class BacktestResponse(BaseModel):
@@ -113,13 +115,30 @@ async def run_backtest(request: BacktestRequest) -> BacktestResponse:
         strategy_class = strategy_map[request.strategy_name]
         strategy = strategy_class(params=request.strategy_params)
         
-        # 运行回测
+        # 从配置管理加载回测默认配置
+        config = load_config()
+        backtest_config = config.get("backtest", {})
+        
+        # 确定开仓比例和杠杆倍数（优先使用请求中的值，否则使用配置中的默认值）
+        position_size_percent = request.position_size_percent
+        if position_size_percent is None:
+            position_size_percent = backtest_config.get("position_size_percent", 0.2)
+        
+        leverage = request.leverage
+        if leverage is None:
+            leverage = backtest_config.get("leverage", 1.0)
+        
+        logger.info(f"回测配置: 初始资金={request.initial_capital}, 开仓比例={position_size_percent}, 杠杆={leverage}")
+        
+        # 运行回测（使用请求中的初始资金，与仓位管理无关）
         backtest_engine = BacktestEngine(
             strategy=strategy,
-            initial_capital=request.initial_capital,
+            initial_capital=request.initial_capital,  # 使用表单中填写的资金
             commission=request.commission,
             stop_loss_percent=request.stop_loss,
-            take_profit_percent=request.take_profit
+            take_profit_percent=request.take_profit,
+            position_size_percent=position_size_percent,
+            leverage=leverage
         )
         
         results = backtest_engine.run(data, request.symbol)

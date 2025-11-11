@@ -38,6 +38,12 @@ const routes = [
     name: 'Config',
     component: () => import('@/views/ConfigView.vue'),
     meta: { title: '配置管理' }
+  },
+  {
+    path: '/position-management',
+    name: 'PositionManagement',
+    component: () => import('@/views/PositionManagementView.vue'),
+    meta: { title: '仓位管理' }
   }
 ]
 

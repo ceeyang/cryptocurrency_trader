@@ -25,6 +25,7 @@ const tabs = [
   { name: 'Market', path: '/market', label: '实时行情' },
   { name: 'Strategy', path: '/strategy', label: '策略管理' },
   { name: 'Backtest', path: '/backtest', label: '回测系统' },
+  { name: 'PositionManagement', path: '/position-management', label: '仓位管理' },
   { name: 'Config', path: '/config', label: '配置管理' }
 ]
 

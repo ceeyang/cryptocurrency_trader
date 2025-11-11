@@ -67,6 +67,34 @@ export const strategyApi = {
   }
 }
 
+// 策略配置 API
+export const strategyConfigApi = {
+  // 获取所有策略配置
+  getConfigs() {
+    return apiClient.get('/strategy-config/list')
+  },
+  
+  // 获取指定策略配置
+  getConfig(configId) {
+    return apiClient.get(`/strategy-config/${configId}`)
+  },
+  
+  // 创建策略配置
+  createConfig(data) {
+    return apiClient.post('/strategy-config/', data)
+  },
+  
+  // 更新策略配置
+  updateConfig(configId, data) {
+    return apiClient.put(`/strategy-config/${configId}`, data)
+  },
+  
+  // 删除策略配置
+  deleteConfig(configId) {
+    return apiClient.delete(`/strategy-config/${configId}`)
+  }
+}
+
 // 交易所 API
 export const exchangeApi = {
   // 获取行情
@@ -100,6 +128,39 @@ export const monitorApi = {
   // 获取监控信息
   getMonitorInfo() {
     return apiClient.get('/monitor/')
+  }
+}
+
+// 仓位管理 API
+export const positionManagementApi = {
+  // 获取仓位管理配置
+  getConfig() {
+    return apiClient.get('/position-management/')
+  },
+  
+  // 更新仓位管理配置
+  updateConfig(data) {
+    return apiClient.put('/position-management/', data)
+  },
+  
+  // 获取指定币种的分配信息
+  getSymbolAllocation(symbol) {
+    return apiClient.get(`/position-management/symbol/${symbol}`)
+  },
+  
+  // 添加币种
+  addSymbol(data) {
+    return apiClient.post('/position-management/symbol', data)
+  },
+  
+  // 更新币种分配
+  updateSymbol(symbol, data) {
+    return apiClient.put(`/position-management/symbol/${symbol}`, data)
+  },
+  
+  // 删除币种
+  removeSymbol(symbol) {
+    return apiClient.delete(`/position-management/symbol/${symbol}`)
   }
 }
 
