@@ -10,13 +10,13 @@ from typing import Dict, Any
 project_root: Path = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-from src.utils.config import load_config, get_config_value
-from src.utils.logger import get_logger
-from src.exchange.binance import BinanceExchange
-from src.data.fetcher import DataFetcher
-from src.strategy.simple_ma import SimpleMAStrategy
-from src.backtest.engine import BacktestEngine
-from src.backtest.analyzer import BacktestAnalyzer
+from core.utils.config import load_config, get_config_value
+from core.utils.logger import get_logger
+from core.exchange.binance import BinanceExchange
+from core.data.fetcher import DataFetcher
+from core.strategy.simple_ma import SimpleMAStrategy
+from core.backtest.engine import BacktestEngine
+from core.backtest.analyzer import BacktestAnalyzer
 
 
 def run_backtest(config: Dict[str, Any]) -> None:
@@ -149,7 +149,12 @@ def main():
     # 获取日志配置
     log_config: Dict[str, Any] = get_config_value(config, 'logging', {})
     log_level: str = log_config.get('level', 'INFO')
+    # 日志文件路径，如果是相对路径则相对于core目录
     log_file: str = log_config.get('file', 'logs/trader.log')
+    if not Path(log_file).is_absolute():
+        # 转换为绝对路径（相对于core目录）
+        core_dir: Path = Path(__file__).parent
+        log_file = str(core_dir / log_file)
     
     # 初始化日志
     logger = get_logger('main', log_level=log_level, log_file=log_file)

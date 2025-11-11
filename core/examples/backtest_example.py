@@ -9,13 +9,13 @@ from pathlib import Path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-from src.utils.config import load_config
-from src.utils.logger import get_logger
-from src.exchange.binance import BinanceExchange
-from src.data.fetcher import DataFetcher
-from src.strategy.simple_ma import SimpleMAStrategy
-from src.backtest.engine import BacktestEngine
-from src.backtest.analyzer import BacktestAnalyzer
+from core.utils.config import load_config
+from core.utils.logger import get_logger
+from core.exchange.binance import BinanceExchange
+from core.data.fetcher import DataFetcher
+from core.strategy.simple_ma import SimpleMAStrategy
+from core.backtest.engine import BacktestEngine
+from core.backtest.analyzer import BacktestAnalyzer
 
 
 def main():

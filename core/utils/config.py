@@ -20,13 +20,15 @@ def load_config(config_path: str = None) -> Dict[str, Any]:
         配置字典
     """
     # 加载环境变量
-    env_path: Path = Path(__file__).parent.parent.parent / 'config' / '.env'
+    project_root: Path = Path(__file__).parent.parent.parent
+    # 配置文件现在在 core/config 目录
+    env_path: Path = project_root / 'core' / 'config' / '.env'
     if env_path.exists():
         load_dotenv(env_path)
     
     # 确定配置文件路径
     if config_path is None:
-        config_path = Path(__file__).parent.parent.parent / 'config' / 'config.yaml'
+        config_path = project_root / 'core' / 'config' / 'config.yaml'
     else:
         config_path = Path(config_path)
     

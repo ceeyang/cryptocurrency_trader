@@ -14,13 +14,17 @@ class DataStorage:
     用于将数据保存到文件或从文件读取
     """
     
-    def __init__(self, data_dir: str = 'data'):
+    def __init__(self, data_dir: str = None):
         """
         初始化数据存储
         
         Args:
-            data_dir: 数据目录路径
+            data_dir: 数据目录路径，如果为None则使用默认路径（core/data_storage）
         """
+        if data_dir is None:
+            # 默认使用core/data_storage目录（相对于core目录）
+            core_dir: Path = Path(__file__).parent.parent
+            data_dir = str(core_dir / 'data_storage')
         self.data_dir: Path = Path(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.logger: logging.Logger = logging.getLogger(self.__class__.__name__)
