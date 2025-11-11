@@ -1,118 +1,167 @@
 # 加密货币量化交易机器人
 
-一个功能完整的加密货币量化交易机器人，支持多交易所、多策略、风险管理和回测功能。现已支持Web界面，提供直观的可视化回测系统。
-
-## 功能特性
-
-- 🔄 **多交易所支持**: 支持 Binance、OKX 等多个主流交易所
-- 📊 **技术指标**: 内置多种常用技术指标（MA、RSI、MACD、Bollinger Bands等）
-- 🎯 **策略框架**: 灵活的策略框架，易于扩展新策略
-- 🛡️ **风险管理**: 完善的仓位管理、止损止盈机制
-- 📈 **回测系统**: 历史数据回测，评估策略性能
-- 🌐 **Web界面**: 前后端分离的Web界面，可视化回测结果
-- 📝 **日志监控**: 详细的交易日志和性能监控
+专业的加密货币量化交易回测与分析平台
 
 ## 项目结构
 
 ```
 cryptocurrency_trader/
-├── core/                    # 核心量化机器人代码（可独立运行）
-│   ├── exchange/           # 交易所接口
+├── core/                    # 核心量化交易模块（可独立运行）
+│   ├── backtest/           # 回测引擎
 │   ├── data/               # 数据获取
+│   ├── exchange/           # 交易所接口
 │   ├── indicators/         # 技术指标
-│   ├── strategy/           # 交易策略
+│   ├── order/              # 订单管理
 │   ├── risk/               # 风险管理
-│   ├── order/              # 订单执行
-│   ├── backtest/           # 回测系统
-│   ├── utils/              # 工具模块
-│   ├── config/             # 配置文件
-│   ├── data_storage/       # 数据存储目录
-│   ├── logs/               # 日志目录
-│   ├── tests/              # 测试目录
-│   ├── examples/           # 示例代码
-│   └── main.py             # 核心程序入口
-├── backend/                # Web后端代码（基于core构建）
-│   ├── api/                # API路由
-│   └── main.py             # FastAPI主程序
-├── frontend/               # 前端代码
-│   ├── templates/          # HTML模板
-│   └── static/             # 静态资源
+│   ├── strategy/           # 交易策略
+│   └── utils/              # 工具函数
+├── backend/                 # Web 后端（基于 FastAPI）
+│   └── api/                # API 路由
+├── frontend/                # Web 前端（基于 Vue 3）
+│   ├── src/                # 源代码
+│   │   ├── components/     # Vue 组件
+│   │   ├── views/          # 页面视图
+│   │   ├── stores/         # 状态管理
+│   │   ├── services/       # API 服务
+│   │   └── router/         # 路由配置
+│   └── dist/               # 构建产物（生产环境）
 └── start.py                # 一键启动脚本
 ```
-
-详细结构说明请参考 [STRUCTURE.md](STRUCTURE.md)
 
 ## 快速开始
 
 ### 1. 安装依赖
 
+#### 后端依赖
 ```bash
 pip install -r requirements.txt
 ```
 
-### 2. 配置环境
-
-编辑 `config/config.yaml` 文件，设置交易参数。
-
-### 3. 使用方式
-
-#### 方式1：命令行回测（核心模块）
-
+#### 前端依赖
 ```bash
-python core/main.py --mode backtest
+cd frontend
+npm install
 ```
 
-#### 方式2：Web界面（推荐）
+### 2. 启动服务
+
+#### 方式一：一键启动（推荐）
 
 ```bash
-# 一键启动所有服务
 python start.py
-
-# 打开浏览器访问
-# http://localhost:8000/
 ```
 
-## Web界面功能
+这个脚本会：
+- 自动检查依赖
+- 如果前端未构建，启动前端开发服务器（http://localhost:3000）
+- 启动后端API服务器（http://localhost:8000）
+- 前端开发服务器会自动代理API请求到后端
 
-### 回测系统
-- 📊 可视化参数设置
-- 📈 实时资金曲线图表
-- 📋 详细交易记录表格
-- 📊 关键指标统计卡片
+#### 方式二：分别启动
 
-### 配置管理
-- ⚙️ 可视化配置编辑
-- 💾 实时保存配置
-- 🔄 动态加载配置
+**启动后端：**
+```bash
+python start.py
+# 或者
+cd backend
+uvicorn main:app --reload
+```
 
-详细使用说明请参考 [WEB_GUIDE.md](WEB_GUIDE.md)
+**启动前端（开发模式）：**
+```bash
+cd frontend
+npm run dev
+```
 
-## API文档
+**构建前端（生产模式）：**
+```bash
+cd frontend
+npm run build
+```
 
-启动Web服务器后，访问 http://localhost:8000/docs 查看完整的API文档。
+构建后，前端将通过后端服务器提供（http://localhost:8000）
+
+### 3. 访问应用
+
+- **开发模式**：
+  - 前端：http://localhost:3000
+  - 后端API：http://localhost:8000
+  - API文档：http://localhost:8000/docs
+
+- **生产模式**（构建后）：
+  - Web界面：http://localhost:8000
+  - API文档：http://localhost:8000/docs
+
+## 功能特性
+
+### 核心功能
+- ✅ 多种量化交易策略（MA、EMA、RSI、MACD、Bollinger、Momentum）
+- ✅ 完整的回测系统
+- ✅ 实时行情数据
+- ✅ 策略参数配置
+- ✅ 风险管理（止损、止盈）
+
+### 前端功能
+- ✅ 现代化 Vue 3 界面
+- ✅ 实时数据可视化
+- ✅ TradingView 专业图表
+- ✅ 交易点位标记
+- ✅ 响应式设计
+
+### 后端功能
+- ✅ RESTful API
+- ✅ 实时数据获取
+- ✅ 配置管理
+- ✅ 系统监控
+
+## 技术栈
+
+### 后端
+- Python 3.8+
+- FastAPI
+- ccxt（交易所接口）
+- pandas（数据处理）
+
+### 前端
+- Vue 3
+- Vite
+- Vue Router
+- Pinia
+- Chart.js
+- TradingView Lightweight Charts
+
+## 开发指南
+
+### 添加新策略
+
+1. 在 `core/strategy/` 创建策略文件
+2. 继承 `BaseStrategy` 类
+3. 实现 `generate_signal()` 和 `prepare_data()` 方法
+4. 在 `backend/api/strategy.py` 注册策略
+5. 在 `backend/api/backtest.py` 添加策略映射
+
+### 添加新API
+
+1. 在 `backend/api/` 创建新的路由文件
+2. 在 `backend/main.py` 注册路由
+3. 在 `frontend/src/services/api.js` 添加API调用
+
+### 添加新页面
+
+1. 在 `frontend/src/views/` 创建视图组件
+2. 在 `frontend/src/router/index.js` 添加路由
+3. 在 `frontend/src/components/layout/AppTabs.vue` 添加标签页
 
 ## 配置说明
 
-主要配置项在 `config/config.yaml` 中：
+配置文件位于 `core/config/config.yaml`
 
-- **exchange**: 交易所配置（API密钥、测试/实盘环境）
-- **trading**: 交易配置（交易对、时间周期、初始资金）
-- **strategy**: 策略配置（策略名称、参数）
-- **risk**: 风险管理配置（止损、止盈、最大回撤）
-- **backtest**: 回测配置（日期范围、手续费率）
-- **logging**: 日志配置（级别、文件路径）
-
-## 安全提示
-
-⚠️ **重要**: 
-- 首次使用请在测试环境（sandbox）中测试
-- 不要将API密钥提交到代码仓库
-- 设置合理的止损和仓位大小
-- 实盘交易前请充分测试
-
-## 开发计划
-
-详细的项目大纲和实现步骤请参考 `PROJECT_OUTLINE.md`。
+主要配置项：
+- 交易所配置
+- 交易参数
+- 策略参数
+- 风险参数
+- 回测参数
 
 ## 许可证
 

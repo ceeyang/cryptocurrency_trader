@@ -57,7 +57,12 @@ async def root():
     """
     根路径，返回前端页面或API信息
     """
-    # 优先返回前端页面
+    # 优先使用 Vue 构建后的 dist 目录
+    frontend_dist = frontend_path / "dist" / "index.html"
+    if frontend_dist.exists():
+        return FileResponse(str(frontend_dist))
+    
+    # 回退到旧的模板系统
     index_file: Path = frontend_path / "templates" / "index.html"
     if index_file.exists():
         return FileResponse(str(index_file))
@@ -87,18 +92,31 @@ async def health_check():
 
 
 # 提供静态文件服务（前端）
+# 注意：这个路由必须放在最后，因为它会捕获所有未匹配的路由
 if frontend_path.exists():
-    app.mount("/static", StaticFiles(directory=str(frontend_path / "static")), name="static")
-    
-    @app.get("/index.html")
-    async def index():
-        """
-        返回前端页面
-        """
-        index_file: Path = frontend_path / "templates" / "index.html"
-        if index_file.exists():
-            return FileResponse(str(index_file))
-        return {"message": "前端页面未找到"}
+    # 优先使用 Vue 构建后的 dist 目录
+    frontend_dist = frontend_path / "dist"
+    if frontend_dist.exists():
+        # Vue 构建后的静态资源
+        app.mount("/assets", StaticFiles(directory=str(frontend_dist / "assets")), name="assets")
+        
+        # 处理 Vue Router 的 history 模式
+        # 这个路由必须放在最后，因为它会捕获所有未匹配的路由
+        @app.get("/{full_path:path}")
+        async def serve_vue_app(full_path: str):
+            """
+            处理 Vue Router 的 history 模式路由
+            所有非 API 路由都返回 index.html
+            """
+            # 排除 API 路由、静态资源、docs 等
+            excluded_paths = ["api", "assets", "docs", "openapi.json", "favicon.ico"]
+            if any(full_path.startswith(path) for path in excluded_paths):
+                raise HTTPException(status_code=404, detail="Not found")
+            
+            index_file = frontend_dist / "index.html"
+            if index_file.exists():
+                return FileResponse(str(index_file))
+            return {"message": "前端页面未找到"}
 
 
 if __name__ == "__main__":

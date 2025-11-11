@@ -18,6 +18,11 @@ from core.utils.timeframes import is_valid_timeframe
 from core.exchange.binance import BinanceExchange
 from core.data.fetcher import DataFetcher
 from core.strategy.simple_ma import SimpleMAStrategy
+from core.strategy.rsi_strategy import RSIStrategy
+from core.strategy.macd_strategy import MACDStrategy
+from core.strategy.bollinger_strategy import BollingerStrategy
+from core.strategy.ema_strategy import EMAStrategy
+from core.strategy.momentum_strategy import MomentumStrategy
 from core.backtest.engine import BacktestEngine
 from core.backtest.analyzer import BacktestAnalyzer
 
@@ -92,11 +97,21 @@ async def run_backtest(request: BacktestRequest) -> BacktestResponse:
         
         logger.info(f"成功获取 {len(data)} 条历史数据")
         
-        # 初始化策略
-        if request.strategy_name == "SimpleMA":
-            strategy = SimpleMAStrategy(params=request.strategy_params)
-        else:
+        # 创建策略实例
+        strategy_map = {
+            "SimpleMA": SimpleMAStrategy,
+            "RSI": RSIStrategy,
+            "MACD": MACDStrategy,
+            "Bollinger": BollingerStrategy,
+            "EMA": EMAStrategy,
+            "Momentum": MomentumStrategy
+        }
+        
+        if request.strategy_name not in strategy_map:
             raise HTTPException(status_code=400, detail=f"不支持的策略: {request.strategy_name}")
+        
+        strategy_class = strategy_map[request.strategy_name]
+        strategy = strategy_class(params=request.strategy_params)
         
         # 运行回测
         backtest_engine = BacktestEngine(
@@ -112,6 +127,19 @@ async def run_backtest(request: BacktestRequest) -> BacktestResponse:
         # 分析结果
         analyzer = BacktestAnalyzer()
         analysis = analyzer.analyze(results)
+        
+        # 格式化原始数据为OHLCV格式（用于TradingView图表）
+        ohlcv_data = []
+        for _, row in data.iterrows():
+            timestamp = row.name if hasattr(row, 'name') else datetime.now()
+            ohlcv_data.append({
+                "timestamp": timestamp.isoformat() if isinstance(timestamp, datetime) else str(timestamp),
+                "open": float(row['open']),
+                "high": float(row['high']),
+                "low": float(row['low']),
+                "close": float(row['close']),
+                "volume": float(row['volume']) if 'volume' in row else 0.0
+            })
         
         # 格式化结果，便于前端展示
         formatted_results = {
@@ -137,7 +165,8 @@ async def run_backtest(request: BacktestRequest) -> BacktestResponse:
                     "pnl_percent": t.get("pnl_percent", 0)
                 }
                 for t in results.get("trades", [])
-            ]
+            ],
+            "ohlcv_data": ohlcv_data
         }
         
         logger.info("回测完成")
