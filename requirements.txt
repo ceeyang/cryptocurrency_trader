@@ -1,0 +1,28 @@
+# 交易所API
+ccxt>=4.0.0
+
+# 数据处理
+pandas>=2.0.0
+numpy>=1.24.0
+
+# 技术指标
+pandas-ta>=0.3.14b0
+
+# 配置管理
+python-dotenv>=1.0.0
+pyyaml>=6.0
+
+# 日志和工具
+colorlog>=6.7.0
+
+# 数据库（可选）
+# sqlalchemy>=2.0.0
+
+# 测试
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# 开发工具
+black>=23.0.0
+flake8>=6.0.0
+
