@@ -23,6 +23,7 @@ from backend.api import strategy
 from backend.api import strategy_config
 from backend.api import position_management
 from backend.api import monitor
+from backend.api import websocket
 
 # 初始化FastAPI应用
 app: FastAPI = FastAPI(
@@ -48,6 +49,7 @@ app.include_router(strategy.router, prefix="/api/strategy", tags=["策略"])
 app.include_router(strategy_config.router, prefix="/api/strategy-config", tags=["策略配置"])
 app.include_router(position_management.router, prefix="/api/position-management", tags=["仓位管理"])
 app.include_router(monitor.router, prefix="/api/monitor", tags=["监控"])
+app.include_router(websocket.router, prefix="/api", tags=["WebSocket"])
 
 # 初始化日志
 logger = get_logger('web_backend')

@@ -55,7 +55,12 @@
     
     <div class="card" v-if="ohlcvData.length > 0">
       <h2>K线图</h2>
-      <MarketChart :data="ohlcvData" :symbol="symbol" :timeframe="timeframe" />
+      <TradingViewChart 
+        :ohlcv-data="ohlcvData" 
+        :symbol="symbol" 
+        :timeframe="timeframe"
+        :realtime="true"
+      />
     </div>
   </div>
 </template>
@@ -63,7 +68,8 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { exchangeApi } from '@/services/api'
-import MarketChart from '@/components/charts/MarketChart.vue'
+import TradingViewChart from '@/components/charts/TradingViewChart.vue'
+import wsService from '@/services/websocket'
 
 const symbol = ref('BTC/USDT')
 const timeframe = ref('1h')
@@ -71,15 +77,30 @@ const ticker = ref(null)
 const ohlcvData = ref([])
 let interval = null
 
+// 处理 WebSocket 实时行情数据
+function handleTickerUpdate(data) {
+  if (data.type === 'ticker' && data.symbol === symbol.value) {
+    ticker.value = {
+      last: data.last,
+      bid: data.bid,
+      ask: data.ask,
+      high: data.high,
+      low: data.low,
+      volume: data.volume,
+      timestamp: data.timestamp
+    }
+  }
+}
+
 async function loadMarketData() {
   try {
-    // 获取行情
+    // 获取行情（初始加载）
     const tickerResponse = await exchangeApi.getTicker(symbol.value)
     if (tickerResponse.success) {
       ticker.value = tickerResponse.ticker
     }
     
-    // 获取K线数据
+    // 获取K线数据（初始加载）
     const ohlcvResponse = await exchangeApi.getOHLCV(symbol.value, timeframe.value, 100)
     if (ohlcvResponse.success) {
       ohlcvData.value = ohlcvResponse.data
@@ -91,14 +112,35 @@ async function loadMarketData() {
 
 watch([symbol, timeframe], () => {
   loadMarketData()
+  
+  // 重新订阅 WebSocket
+  if (wsService.isConnected()) {
+    wsService.unsubscribe(symbol.value)
+    wsService.subscribe(symbol.value, handleTickerUpdate)
+  }
 })
 
 onMounted(() => {
+  // 初始加载数据
   loadMarketData()
-  interval = setInterval(loadMarketData, 10000)
+  
+  // 连接 WebSocket 并订阅实时行情
+  wsService.connect().then(() => {
+    wsService.subscribe(symbol.value, handleTickerUpdate)
+  }).catch(error => {
+    console.error('WebSocket 连接失败:', error)
+    // 如果 WebSocket 连接失败，使用轮询方式
+    interval = setInterval(loadMarketData, 10000)
+  })
 })
 
 onUnmounted(() => {
+  // 取消 WebSocket 订阅
+  if (wsService.isConnected()) {
+    wsService.unsubscribe(symbol.value)
+  }
+  
+  // 清除轮询
   if (interval) {
     clearInterval(interval)
   }

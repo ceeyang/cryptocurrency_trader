@@ -73,8 +73,8 @@ class DataFetcher:
         return df
     
     def get_historical_data(self, symbol: str, timeframe: str = '1h', 
-                           start_date: Optional[Union[str, date]] = None, 
-                           end_date: Optional[Union[str, date]] = None,
+                           start_date: Optional[Union[str, date, datetime]] = None, 
+                           end_date: Optional[Union[str, date, datetime]] = None,
                            limit: int = 1000) -> pd.DataFrame:
         """
         获取历史数据
@@ -82,8 +82,8 @@ class DataFetcher:
         Args:
             symbol: 交易对
             timeframe: 时间周期
-            start_date: 开始日期，格式: 'YYYY-MM-DD' 或 datetime.date 对象
-            end_date: 结束日期，格式: 'YYYY-MM-DD' 或 datetime.date 对象
+            start_date: 开始日期，格式: 'YYYY-MM-DD' 或 datetime.date 或 datetime.datetime 对象
+            end_date: 结束日期，格式: 'YYYY-MM-DD' 或 datetime.date 或 datetime.datetime 对象
             limit: 每次请求的数量限制
             
         Returns:
@@ -91,14 +91,19 @@ class DataFetcher:
         """
         all_data: List[List] = []
         
-        # 解析日期（支持字符串和date对象）
+        # 解析日期（支持字符串、date对象和datetime对象）
         if start_date:
             if isinstance(start_date, str):
+                # 字符串格式：'YYYY-MM-DD'
                 start_dt: datetime = datetime.strptime(start_date, '%Y-%m-%d')
             elif isinstance(start_date, date):
+                # date对象：转换为datetime（使用当天的开始时间）
                 start_dt = datetime.combine(start_date, datetime.min.time())
+            elif isinstance(start_date, datetime):
+                # datetime对象：直接使用
+                start_dt = start_date
             else:
-                raise ValueError(f"不支持的start_date类型: {type(start_date)}")
+                raise ValueError(f"不支持的start_date类型: {type(start_date)}，支持的类型: str, date, datetime")
             since: int = int(start_dt.timestamp() * 1000)
         else:
             # 如果没有指定开始日期，默认获取最近的数据
@@ -134,11 +139,18 @@ class DataFetcher:
                 # 如果指定了结束日期，检查是否超过
                 if end_date:
                     if isinstance(end_date, str):
+                        # 字符串格式：'YYYY-MM-DD'
                         end_dt: datetime = datetime.strptime(end_date, '%Y-%m-%d')
+                        # 设置为当天的结束时间（23:59:59.999）
+                        end_dt = end_dt.replace(hour=23, minute=59, second=59, microsecond=999999)
                     elif isinstance(end_date, date):
+                        # date对象：转换为datetime（使用当天的结束时间）
                         end_dt = datetime.combine(end_date, datetime.max.time())
+                    elif isinstance(end_date, datetime):
+                        # datetime对象：直接使用
+                        end_dt = end_date
                     else:
-                        raise ValueError(f"不支持的end_date类型: {type(end_date)}")
+                        raise ValueError(f"不支持的end_date类型: {type(end_date)}，支持的类型: str, date, datetime")
                     end_timestamp: int = int(end_dt.timestamp() * 1000)
                     if last_timestamp >= end_timestamp:
                         # 过滤掉超过结束日期的数据

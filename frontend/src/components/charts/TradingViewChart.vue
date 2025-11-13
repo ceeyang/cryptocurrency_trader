@@ -5,6 +5,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { createChart } from 'lightweight-charts'
+import wsService from '@/services/websocket'
 
 const props = defineProps({
   ohlcvData: {
@@ -14,13 +15,23 @@ const props = defineProps({
   trades: {
     type: Array,
     default: () => []
+  },
+  symbol: {
+    type: String,
+    default: 'BTC/USDT'
+  },
+  realtime: {
+    type: Boolean,
+    default: false
   }
 })
 
 const chartContainer = ref(null)
 let chartInstance = null
+let candlestickSeries = null
 let resizeObserver = null
 let isMounted = false
+let currentKlineData = new Map() // 存储当前K线数据，key为时间戳
 
 function drawChart() {
   if (!chartContainer.value || !isMounted) return
@@ -71,7 +82,7 @@ function drawChart() {
   })
   
   // 创建K线系列
-  const candlestickSeries = chartInstance.addCandlestickSeries({
+  candlestickSeries = chartInstance.addCandlestickSeries({
     upColor: '#26a69a',
     downColor: '#ef5350',
     borderVisible: false,
@@ -79,16 +90,19 @@ function drawChart() {
     wickDownColor: '#ef5350'
   })
   
-  // 转换数据格式
+  // 转换数据格式并存储到 Map 中
+  currentKlineData.clear()
   const chartData = props.ohlcvData.map(item => {
     const timestamp = new Date(item.timestamp).getTime() / 1000
-    return {
+    const klineItem = {
       time: timestamp,
       open: item.open,
       high: item.high,
       low: item.low,
       close: item.close
     }
+    currentKlineData.set(timestamp, klineItem)
+    return klineItem
   })
   
   // 设置数据
@@ -163,18 +177,71 @@ watch(() => [props.ohlcvData, props.trades], () => {
   }
 }, { deep: true })
 
+// 处理实时K线数据更新
+function handleRealtimeKline(data) {
+  if (!candlestickSeries || !isMounted) return
+  
+  try {
+    // 将时间戳转换为秒
+    const timestamp = Math.floor(data.timestamp / 1000)
+    
+    const klineItem = {
+      time: timestamp,
+      open: data.open,
+      high: data.high,
+      low: data.low,
+      close: data.close
+    }
+    
+    // 更新或添加K线数据
+    if (currentKlineData.has(timestamp)) {
+      // 更新现有K线
+      currentKlineData.set(timestamp, klineItem)
+      candlestickSeries.update(klineItem)
+    } else {
+      // 添加新K线
+      currentKlineData.set(timestamp, klineItem)
+      candlestickSeries.update(klineItem)
+    }
+  } catch (error) {
+    console.error('更新实时K线数据失败:', error)
+  }
+}
+
+// WebSocket 消息处理函数
+function handleWebSocketMessage(data) {
+  if (data.type === 'kline' && data.symbol === props.symbol) {
+    handleRealtimeKline(data)
+  }
+}
+
 onMounted(() => {
   isMounted = true
   // 使用 nextTick 确保 DOM 已渲染
   setTimeout(() => {
     if (isMounted) {
       drawChart()
+      
+      // 如果启用实时更新，连接 WebSocket
+      if (props.realtime && props.symbol) {
+        wsService.connect().then(() => {
+          wsService.subscribe(props.symbol, handleWebSocketMessage)
+        }).catch(error => {
+          console.error('WebSocket 连接失败:', error)
+        })
+      }
     }
   }, 0)
 })
 
 onUnmounted(() => {
   isMounted = false
+  
+  // 取消 WebSocket 订阅
+  if (props.realtime && props.symbol) {
+    wsService.unsubscribe(props.symbol)
+  }
+  
   if (resizeObserver) {
     resizeObserver.disconnect()
     resizeObserver = null
@@ -186,6 +253,20 @@ onUnmounted(() => {
       // 忽略已销毁的图表错误
     }
     chartInstance = null
+  }
+  candlestickSeries = null
+  currentKlineData.clear()
+})
+
+// 监听 symbol 变化，重新订阅
+watch(() => props.symbol, (newSymbol, oldSymbol) => {
+  if (props.realtime && isMounted) {
+    if (oldSymbol) {
+      wsService.unsubscribe(oldSymbol)
+    }
+    if (newSymbol) {
+      wsService.subscribe(newSymbol, handleWebSocketMessage)
+    }
   }
 })
 </script>
